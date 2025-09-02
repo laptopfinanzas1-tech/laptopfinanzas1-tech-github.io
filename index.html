@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Análisis Interactivo de Capacidad Productiva</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Chosen Palette: Warm Neutrals -->
+    <!-- Application Structure Plan: La aplicación está diseñada como una herramienta educativa guiada. Comienza con una introducción y definiciones conceptuales interactivas para establecer la base teórica (Capacidad Máxima, Efectiva, etc.). Luego, avanza hacia un simulador interactivo central, que es el corazón de la aplicación. Este simulador permite a los usuarios manipular variables de producción (turnos, paradas, etc.) y ver el impacto en tiempo real en las capacidades y los indicadores clave (Utilización y Eficiencia) a través de datos numéricos y un gráfico de barras dinámico. Esta estructura fue elegida para facilitar un aprendizaje progresivo: primero entender los conceptos de forma aislada y luego experimentar con sus interrelaciones en un entorno práctico y visual. El flujo de usuario es lineal, de la teoría a la práctica, lo que maximiza la comprensión. -->
+    <!-- Visualization & Content Choices: 1. Tipos de Capacidad: Se presentan en tarjetas interactivas (HTML/Tailwind/JS). Objetivo: Informar/Organizar. Interacción: Clic para expandir y ver detalles. Justificación: Fomenta la exploración y evita abrumar al usuario con toda la información a la vez. 2. Simulador de Producción: Utiliza sliders (HTML) para la entrada de datos, salidas numéricas (HTML/JS) y un gráfico de barras dinámico (Chart.js/Canvas). Objetivo: Comparar/Analizar Causa-Efecto. Interacción: Arrastrar sliders actualiza en tiempo real todo el dashboard. Justificación: Es la forma más efectiva de demostrar la relación entre las variables de producción y los resultados de capacidad, convirtiendo fórmulas abstractas en resultados visuales tangibles. 3. Indicadores Clave: Se muestran como tarjetas de métricas grandes y claras. Objetivo: Informar. Interacción: Los valores se actualizan dinámicamente con el simulador. Justificación: Destaca los dos resultados más importantes del análisis de capacidad de una manera prominente y fácil de leer. -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #FDFBF8;
+            color: #3D405B;
+        }
+        .card {
+            background-color: #FFFFFF;
+            border: 1px solid #E0E0E0;
+            border-radius: 0.75rem;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+            transition: all 0.3s ease-in-out;
+        }
+        .card-header {
+            cursor: pointer;
+            padding: 1.25rem;
+            border-bottom: 1px solid #E0E0E0;
+        }
+        .card-content {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.5s ease-in-out, padding 0.5s ease-in-out;
+            padding: 0 1.25rem;
+        }
+        .card.open .card-content {
+            max-height: 500px;
+            padding: 1.25rem;
+        }
+        .card.open .chevron {
+            transform: rotate(180deg);
+        }
+        .chevron {
+            transition: transform 0.3s ease-in-out;
+        }
+        .slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            background: #81B29A;
+            cursor: pointer;
+            border-radius: 50%;
+        }
+        input[type='range']::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            background: #81B29A;
+            cursor: pointer;
+            border-radius: 50%;
+        }
+        input[type='range']::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            background: #81B29A;
+            cursor: pointer;
+            border-radius: 50%;
+        }
+        .metric-card {
+            background-color: #FFFFFF;
+            padding: 1.5rem;
+            border-radius: 0.75rem;
+            border: 1px solid #E0E0E0;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            height: 24rem;
+            max-height: 400px;
+        }
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 24rem;
+                max-height: 450px;
+            }
+        }
+    </style>
+</head>
+<body class="antialiased">
+
+    <header class="bg-white shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+            <h1 class="text-4xl font-bold text-center text-[#3D405B]">Panel Interactivo de Capacidad Productiva</h1>
+            <p class="text-center text-lg text-gray-600 mt-2">Una herramienta para visualizar y comprender los conceptos clave de la capacidad fabril.</p>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+
+        <section id="definitions" class="mb-12">
+            <h2 class="text-3xl font-semibold text-center mb-2 text-[#3D405B]">Conceptos Fundamentales</h2>
+            <p class="text-center text-gray-500 mb-8 max-w-3xl mx-auto">La capacidad de producción no es un número único. Se descompone en varios niveles que nos ayudan a entender el potencial real y la eficiencia de una planta. Haz clic en cada concepto para ver su definición y un ejemplo.</p>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+
+                <div class="card" id="card-maxima">
+                    <div class="card-header flex justify-between items-center">
+                        <h3 class="text-xl font-semibold text-[#81B29A]">Capacidad Máxima (o de Diseño)</h3>
+                        <span class="chevron text-[#81B29A]">&#9660;</span>
+                    </div>
+                    <div class="card-content">
+                        <p class="text-gray-700 mb-2">Es el nivel máximo de producción que un sistema puede alcanzar en condiciones ideales, sin interrupciones, mantenimientos, ni cuellos de botella. Es un techo teórico.</p>
+                        <p class="text-sm text-gray-500 bg-gray-50 p-3 rounded-md"><strong>Ejemplo:</strong> Una máquina está diseñada para producir 100 unidades por hora y puede operar 24/7. Su capacidad máxima es 2,400 unidades al día (100 * 24).</p>
+                    </div>
+                </div>
+
+                <div class="card" id="card-efectiva">
+                    <div class="card-header flex justify-between items-center">
+                        <h3 class="text-xl font-semibold text-[#E07A5F]">Capacidad Efectiva</h3>
+                        <span class="chevron text-[#E07A5F]">&#9660;</span>
+                    </div>
+                    <div class="card-content">
+                        <p class="text-gray-700 mb-2">Es la capacidad máxima ajustada a las realidades operativas. Considera limitaciones prácticas y planeadas como mantenimientos preventivos, cambios de turno, descansos y configuración de máquinas.</p>
+                        <p class="text-sm text-gray-500 bg-gray-50 p-3 rounded-md"><strong>Ejemplo:</strong> La misma máquina de 100 unidades/hora opera en dos turnos de 8 horas, con 1 hora de descanso y mantenimiento por turno. Su capacidad efectiva es 1,400 unidades/día (100 * (16 - 2)).</p>
+                    </div>
+                </div>
+
+                <div class="card" id="card-real">
+                    <div class="card-header flex justify-between items-center">
+                        <h3 class="text-xl font-semibold text-[#F2CC8F]">Producción Real</h3>
+                        <span class="chevron text-[#F2CC8F]">&#9660;</span>
+                    </div>
+                    <div class="card-content">
+                        <p class="text-gray-700 mb-2">Es lo que realmente se produjo. Siempre es menor o igual a la capacidad efectiva debido a factores no planeados como averías, falta de material, problemas de calidad o ausentismo.</p>
+                        <p class="text-sm text-gray-500 bg-gray-50 p-3 rounded-md"><strong>Ejemplo:</strong> Debido a una avería de 2 horas y material defectuoso, la planta solo produjo 1,100 unidades en un día, a pesar de tener una capacidad efectiva de 1,400.</p>
+                    </div>
+                </div>
+
+                <div class="card" id="card-ociosa">
+                    <div class="card-header flex justify-between items-center">
+                        <h3 class="text-xl font-semibold text-[#3D405B]">Capacidad Ociosa</h3>
+                        <span class="chevron text-[#3D405B]">&#9660;</span>
+                    </div>
+                    <div class="card-content">
+                        <p class="text-gray-700 mb-2">Representa la capacidad no utilizada. Es la diferencia entre la capacidad efectiva y la producción real. Analizarla es clave para identificar oportunidades de mejora.</p>
+                        <p class="text-sm text-gray-500 bg-gray-50 p-3 rounded-md"><strong>Ejemplo:</strong> Con una capacidad efectiva de 1,400 y una producción real de 1,100, la capacidad ociosa fue de 300 unidades. Se debe investigar por qué no se produjeron esas 300 unidades.</p>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+        <section id="simulator" class="bg-white p-6 md:p-8 rounded-2xl shadow-lg border border-gray-200">
+            <h2 class="text-3xl font-semibold text-center mb-2 text-[#3D405B]">Simulador de Capacidad de Fábrica</h2>
+            <p class="text-center text-gray-500 mb-8 max-w-4xl mx-auto">Ajusta los parámetros de una fábrica hipotética para ver cómo afectan a los diferentes niveles de capacidad y a los indicadores de rendimiento. Observa cómo el gráfico y las métricas cambian en tiempo real.</p>
+
+            <div class="grid grid-cols-1 lg:grid-cols-5 gap-8">
+                <div class="lg:col-span-2 space-y-6">
+                    <h3 class="text-xl font-semibold border-b pb-2 text-[#3D405B]">Parámetros Operativos</h3>
+                    <div>
+                        <label for="unidadesHora" class="font-medium text-gray-700">Unidades por Hora (Ritmo Máximo)</label>
+                        <div class="flex items-center space-x-4">
+                            <input type="range" id="unidadesHora" min="10" max="200" value="100" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer">
+                            <span id="unidadesHoraVal" class="font-bold text-[#81B29A] w-12 text-right">100</span>
+                        </div>
+                    </div>
+                    <div>
+                        <label for="horasTurno" class="font-medium text-gray-700">Horas por Turno</label>
+                        <div class="flex items-center space-x-4">
+                             <input type="range" id="horasTurno" min="4" max="12" value="8" step="1" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer">
+                            <span id="horasTurnoVal" class="font-bold text-[#81B29A] w-12 text-right">8</span>
+                        </div>
+                    </div>
+                    <div>
+                        <label for="turnosDia" class="font-medium text-gray-700">Turnos por Día</label>
+                         <div class="flex items-center space-x-4">
+                             <input type="range" id="turnosDia" min="1" max="3" value="2" step="1" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer">
+                            <span id="turnosDiaVal" class="font-bold text-[#81B29A] w-12 text-right">2</span>
+                        </div>
+                    </div>
+                     <div>
+                        <label for="paradasPlaneadas" class="font-medium text-gray-700">Paradas Planeadas por Día (horas)</label>
+                         <div class="flex items-center space-x-4">
+                             <input type="range" id="paradasPlaneadas" min="0" max="8" value="2" step="0.5" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer">
+                            <span id="paradasPlaneadasVal" class="font-bold text-[#81B29A] w-12 text-right">2.0</span>
+                        </div>
+                    </div>
+                     <div>
+                        <label for="paradasNoPlaneadas" class="font-medium text-gray-700">Paradas NO Planeadas por Día (horas)</label>
+                         <div class="flex items-center space-x-4">
+                            <input type="range" id="paradasNoPlaneadas" min="0" max="8" value="1.5" step="0.5" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer">
+                            <span id="paradasNoPlaneadasVal" class="font-bold text-[#81B29A] w-12 text-right">1.5</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="lg:col-span-3">
+                     <h3 class="text-xl font-semibold border-b pb-2 mb-4 text-[#3D405B]">Resultados y Visualización</h3>
+                     <div class="chart-container mx-auto">
+                        <canvas id="capacityChart"></canvas>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-6">
+                        <div class="metric-card text-center">
+                            <h4 class="text-lg font-semibold text-[#3D405B]">Tasa de Utilización</h4>
+                            <p class="text-4xl font-bold text-[#E07A5F] mt-2" id="tasaUtilizacion">0%</p>
+                            <p class="text-sm text-gray-500">(Producción Real / Cap. Efectiva)</p>
+                        </div>
+                        <div class="metric-card text-center">
+                            <h4 class="text-lg font-semibold text-[#3D405B]">Tasa de Eficiencia</h4>
+                            <p class="text-4xl font-bold text-[#81B29A] mt-2" id="tasaEficiencia">0%</p>
+                            <p class="text-sm text-gray-500">(Producción Real / Horas Trabajadas Reales)</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+    
+    <footer class="text-center py-6 mt-8">
+        <p class="text-gray-500">&copy; 2025 Herramientas de Análisis de Producción. Todos los derechos reservados.</p>
+    </footer>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const cards = document.querySelectorAll('.card');
+            cards.forEach(card => {
+                const header = card.querySelector('.card-header');
+                header.addEventListener('click', () => {
+                    card.classList.toggle('open');
+                });
+            });
+
+            const sliders = {
+                unidadesHora: document.getElementById('unidadesHora'),
+                horasTurno: document.getElementById('horasTurno'),
+                turnosDia: document.getElementById('turnosDia'),
+                paradasPlaneadas: document.getElementById('paradasPlaneadas'),
+                paradasNoPlaneadas: document.getElementById('paradasNoPlaneadas')
+            };
+
+            const values = {
+                unidadesHoraVal: document.getElementById('unidadesHoraVal'),
+                horasTurnoVal: document.getElementById('horasTurnoVal'),
+                turnosDiaVal: document.getElementById('turnosDiaVal'),
+                paradasPlaneadasVal: document.getElementById('paradasPlaneadasVal'),
+                paradasNoPlaneadasVal: document.getElementById('paradasNoPlaneadasVal')
+            };
+
+            const outputs = {
+                tasaUtilizacion: document.getElementById('tasaUtilizacion'),
+                tasaEficiencia: document.getElementById('tasaEficiencia')
+            };
+
+            const ctx = document.getElementById('capacityChart').getContext('2d');
+            const capacityChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: ['Capacidad Máxima', 'Capacidad Efectiva', 'Producción Real'],
+                    datasets: [{
+                        label: 'Unidades por Día',
+                        data: [0, 0, 0],
+                        backgroundColor: [
+                            'rgba(129, 178, 154, 0.6)',
+                            'rgba(224, 122, 95, 0.6)',
+                            'rgba(242, 204, 143, 0.6)'
+                        ],
+                        borderColor: [
+                            'rgb(129, 178, 154)',
+                            'rgb(224, 122, 95)',
+                            'rgb(242, 204, 143)'
+                        ],
+                        borderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    indexAxis: 'y',
+                    scales: {
+                        x: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: 'Unidades Producidas por Día'
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        title: {
+                            display: true,
+                            text: 'Comparativa de Capacidades de Producción',
+                            font: {
+                                size: 18
+                            }
+                        },
+                         tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    let label = context.dataset.label || '';
+                                    if (label) {
+                                        label += ': ';
+                                    }
+                                    if (context.parsed.x !== null) {
+                                        label += new Intl.NumberFormat('es-ES').format(context.parsed.x);
+                                    }
+                                    return label;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            function calculateAndupdate() {
+                const unidadesHora = parseInt(sliders.unidadesHora.value);
+                const horasTurno = parseInt(sliders.horasTurno.value);
+                const turnosDia = parseInt(sliders.turnosDia.value);
+                const paradasPlaneadas = parseFloat(sliders.paradasPlaneadas.value);
+                const paradasNoPlaneadas = parseFloat(sliders.paradasNoPlaneadas.value);
+
+                values.unidadesHoraVal.textContent = unidadesHora;
+                values.horasTurnoVal.textContent = horasTurno;
+                values.turnosDiaVal.textContent = turnosDia;
+                values.paradasPlaneadasVal.textContent = paradasPlaneadas.toFixed(1);
+                values.paradasNoPlaneadasVal.textContent = paradasNoPlaneadas.toFixed(1);
+
+                const horasTotalesDia = 24;
+                const horasOperativasTotales = horasTurno * turnosDia;
+                
+                let horasEfectivas = horasOperativasTotales - paradasPlaneadas;
+                horasEfectivas = Math.max(0, horasEfectivas);
+                
+                let horasRealesProduccion = horasEfectivas - paradasNoPlaneadas;
+                horasRealesProduccion = Math.max(0, horasRealesProduccion);
+
+                const capMaxima = unidadesHora * horasTotalesDia;
+                const capEfectiva = unidadesHora * horasEfectivas;
+                const prodReal = unidadesHora * horasRealesProduccion;
+                
+                const tasaUtilizacion = capEfectiva > 0 ? (prodReal / capEfectiva) * 100 : 0;
+                const tasaEficiencia = horasOperativasTotales > 0 ? (prodReal / (unidadesHora * horasOperativasTotales)) * 100 : 0;
+
+                outputs.tasaUtilizacion.textContent = `${tasaUtilizacion.toFixed(1)}%`;
+                outputs.tasaEficiencia.textContent = `${tasaEficiencia.toFixed(1)}%`;
+
+                capacityChart.data.datasets[0].data = [capMaxima, capEfectiva, prodReal];
+                capacityChart.update();
+            }
+            
+            for (const key in sliders) {
+                sliders[key].addEventListener('input', calculateAndupdate);
+            }
+
+            calculateAndupdate();
+        });
+    </script>
+</body>
+</html>
